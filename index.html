@@ -122,6 +122,18 @@
             <button id="clearConnectionsBtn" class="w-full bg-orange-100 text-orange-700 py-2 rounded hover:bg-orange-200 transition font-medium">
                 모든 연결 선 지우기
             </button>
+
+            <!-- 프로젝트 저장/불러오기 영역 -->
+            <div class="grid grid-cols-2 gap-2">
+                <button id="saveProjectBtn" class="bg-gray-100 text-gray-700 py-2 rounded hover:bg-gray-200 transition font-medium text-sm border">
+                    💾 프로젝트 저장
+                </button>
+                <label class="bg-gray-100 text-gray-700 py-2 rounded hover:bg-gray-200 transition font-medium text-sm border text-center cursor-pointer">
+                    📂 불러오기
+                    <input type="file" id="loadProjectInput" accept=".json" class="hidden">
+                </label>
+            </div>
+
             <button id="saveBtn" class="w-full bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 transition font-bold shadow-md flex justify-center items-center gap-2">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" />
@@ -145,7 +157,9 @@
         let legends = [
             { id: 1, label: "사랑", color: "#ff6b6b", style: "solid" },
             { id: 2, label: "혐오", color: "#4d4d4d", style: "dash" },
-            { id: 3, label: "왼→른", color: "#ff00ae", style: "arrow" }
+            { id: 3, label: "왼→른", color: "#ff00ae", style: "arrow" },
+            { id: 4, label: "우정", color: "#84cc16", style: "solid" },
+            { id: 5, label: "가족", color: "#3b82f6", style: "solid" } 
         ];
         let activeLegendId = 1;
         let selectedNodeIndex = -1;
@@ -168,6 +182,9 @@
         const nameInputsList = document.getElementById('nameInputsList');
         const clearConnectionsBtn = document.getElementById('clearConnectionsBtn');
         const showNamesCheck = document.getElementById('showNamesCheck');
+        
+        const saveProjectBtn = document.getElementById('saveProjectBtn');
+        const loadProjectInput = document.getElementById('loadProjectInput');
 
         // --- Initialization ---
         function init() {
@@ -223,11 +240,13 @@
                 ctx.clip();
 
                 // Draw Cropped Image
-                const size = Math.min(node.imgElement.width, node.imgElement.height);
-                const sx = (node.imgElement.width - size) / 2;
-                const sy = (node.imgElement.height - size) / 2;
-                
-                ctx.drawImage(node.imgElement, sx, sy, size, size, node.x - IMG_RADIUS, node.y - IMG_RADIUS, IMG_RADIUS * 2, IMG_RADIUS * 2);
+                if (node.imgElement) {
+                    const size = Math.min(node.imgElement.width, node.imgElement.height);
+                    const sx = (node.imgElement.width - size) / 2;
+                    const sy = (node.imgElement.height - size) / 2;
+                    
+                    ctx.drawImage(node.imgElement, sx, sy, size, size, node.x - IMG_RADIUS, node.y - IMG_RADIUS, IMG_RADIUS * 2, IMG_RADIUS * 2);
+                }
                 ctx.restore();
 
                 // Draw Border
@@ -419,7 +438,7 @@
                     const reader = new FileReader();
                     reader.onload = (evt) => {
                         const img = new Image();
-                        img.onload = () => resolve({ img, file });
+                        img.onload = () => resolve({ img, file, src: evt.target.result });
                         img.src = evt.target.result;
                     };
                     reader.readAsDataURL(file);
@@ -432,7 +451,8 @@
             loaded.forEach(item => {
                 images.push({
                     imgElement: item.img,
-                    name: item.file.name.split('.')[0], // Default name from filename
+                    src: item.src, // Save base64 for export
+                    name: item.file.name.split('.')[0],
                     x: 0,
                     y: 0
                 });
@@ -662,7 +682,89 @@
             }
         });
 
-        // 5. Save Image
+        // 5. Save & Load Project (JSON)
+        saveProjectBtn.addEventListener('click', () => {
+            // Serialize Data
+            const projectData = {
+                title,
+                legends,
+                connections,
+                showNames,
+                // Map images to serializable format (excluding DOM elements)
+                images: images.map(img => ({
+                    name: img.name,
+                    src: img.src, // Base64 Data URL
+                    x: img.x,
+                    y: img.y
+                }))
+            };
+
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(projectData));
+            const link = document.createElement('a');
+            link.setAttribute("href", dataStr);
+            link.setAttribute("download", `${title}_project.json`);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        });
+
+        loadProjectInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if(!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async (evt) => {
+                try {
+                    const data = JSON.parse(evt.target.result);
+                    
+                    // 1. Restore Simple State
+                    title = data.title || "관상 CP표";
+                    legends = data.legends || [];
+                    connections = data.connections || [];
+                    showNames = data.showNames ?? true;
+                    showNamesCheck.checked = showNames;
+
+                    if (legends.length > 0) activeLegendId = legends[0].id;
+
+                    // 2. Restore Images (Async)
+                    images = [];
+                    if (data.images && data.images.length > 0) {
+                        const imgPromises = data.images.map(imgData => {
+                            return new Promise(resolve => {
+                                const img = new Image();
+                                img.onload = () => resolve({
+                                    imgElement: img,
+                                    src: imgData.src,
+                                    name: imgData.name,
+                                    x: imgData.x,
+                                    y: imgData.y
+                                });
+                                img.src = imgData.src; // Trigger load
+                            });
+                        });
+                        images = await Promise.all(imgPromises);
+                    }
+
+                    // 3. Update UI
+                    calculateLayout(); // Recalculate anchors & sizes
+                    renderLegendUI();
+                    renderNameInputs();
+                    draw();
+                    
+                    alert("프로젝트를 성공적으로 불러왔습니다.");
+
+                } catch (err) {
+                    console.error(err);
+                    alert("파일을 불러오는 중 오류가 발생했습니다. 올바른 JSON 파일인지 확인해주세요.");
+                }
+                
+                // Reset input
+                e.target.value = '';
+            };
+            reader.readAsText(file);
+        });
+
+        // 6. Save Image (PNG)
         saveBtn.addEventListener('click', () => {
             selectedNodeIndex = -1;
             draw();
