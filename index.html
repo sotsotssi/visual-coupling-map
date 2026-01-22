@@ -46,7 +46,7 @@
 
     <!-- 캔버스 영역 -->
     <div class="flex-1 flex justify-center items-center bg-gray-200 rounded-lg relative overflow-hidden p-4 h-full">
-        <canvas id="mainCanvas" width="800" height="800" class="rounded-lg shadow-lg"></canvas>
+        <canvas id="mainCanvas" width="1000" height="800" class="rounded-lg shadow-lg"></canvas>
         
         <div class="absolute bottom-4 left-4 bg-white/90 p-3 rounded-lg text-sm text-gray-700 shadow-md backdrop-blur-sm border border-gray-200 z-10 max-w-xs">
             <h4 class="font-bold mb-1 text-indigo-600">💡 사용법</h4>
@@ -164,11 +164,13 @@
         let activeLegendId = 1;
         let selectedNodeIndex = -1;
         let showNames = true;
-        let currentCanvasSize = 800;
+        let currentCanvasWidth = 1000;
+        let currentCanvasHeight = 800;
         let currentLayoutRadius = 280;
 
         // Configuration
-        const BASE_CANVAS_SIZE = 800;
+        const BASE_CANVAS_WIDTH = 1000;
+        const BASE_CANVAS_HEIGHT = 800;
         const BASE_LAYOUT_RADIUS = 280;
         const IMG_RADIUS = 60;
         const PADDING = 100;
@@ -196,7 +198,7 @@
         function draw() {
             // 1. Clear Canvas
             ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, currentCanvasSize, currentCanvasSize);
+            ctx.fillRect(0, 0, currentCanvasWidth, currentCanvasHeight);
 
             // 2. Draw Title
             ctx.fillStyle = "#000000";
@@ -378,22 +380,27 @@
             const n = images.length;
             
             if (n >= 13) {
-                const extraSpace = (n - 12) * 50; 
-                currentCanvasSize = BASE_CANVAS_SIZE + extraSpace;
-                currentLayoutRadius = BASE_LAYOUT_RADIUS + (extraSpace / 2.5);
+                const extraHeight = (n - 12) * 50; 
+                const extraWidth = extraHeight * 1.25;
+
+                currentCanvasWidth = BASE_CANVAS_WIDTH + extraWidth;
+                currentCanvasHeight = BASE_CANVAS_HEIGHT + extraHeight;
+                
+                currentLayoutRadius = BASE_LAYOUT_RADIUS + (extraHeight / 2.5);
             } else {
-                currentCanvasSize = BASE_CANVAS_SIZE;
+                currentCanvasWidth = BASE_CANVAS_WIDTH;
+                currentCanvasHeight = BASE_CANVAS_HEIGHT;
                 currentLayoutRadius = BASE_LAYOUT_RADIUS;
             }
 
             // Update Canvas Dimensions
-            if (canvas.width !== currentCanvasSize) {
-                canvas.width = currentCanvasSize;
-                canvas.height = currentCanvasSize;
+            if (canvas.width !== currentCanvasWidth || canvas.height !== currentCanvasHeight) {
+                canvas.width = currentCanvasWidth;
+                canvas.height = currentCanvasHeight;
             }
 
-            const cx = currentCanvasSize / 2;
-            const cy = currentCanvasSize / 2;
+            const cx = currentCanvasWidth / 2;
+            const cy = currentCanvasHeight / 2;
 
             if (n === 0) return;
 
