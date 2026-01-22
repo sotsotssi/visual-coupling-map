@@ -134,6 +134,10 @@
                 </label>
             </div>
 
+            <button id="randomConnectBtn" class="w-full bg-purple-100 text-purple-700 py-2 rounded hover:bg-purple-200 transition font-medium text-sm flex justify-center items-center gap-2">
+                <span>🎲</span> 랜덤 선 긋기
+            </button>
+
             <button id="saveBtn" class="w-full bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 transition font-bold shadow-md flex justify-center items-center gap-2">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" />
@@ -771,6 +775,50 @@
             reader.readAsText(file);
         });
 
+        randomConnectBtn.addEventListener('click', () => {
+            if (images.length < 2) {
+                alert("랜덤 선을 그으려면 최소 2개의 이미지가 필요합니다.");
+                return;
+            }
+            
+            if (legends.length === 0) {
+                alert("먼저 범례를 추가해주세요.");
+                return;
+            }
+
+            const targetLines = images.length - 1;
+            let addedCount = 0;
+            let attempts = 0;
+            const maxAttempts = targetLines * 20; 
+
+            while (addedCount < targetLines && attempts < maxAttempts) {
+                attempts++;
+
+                const fromIdx = Math.floor(Math.random() * images.length);
+                const toIdx = Math.floor(Math.random() * images.length);
+                
+                if (fromIdx === toIdx) continue;
+
+                const isOverlapping = connections.some(c => 
+                    (c.fromIndex === fromIdx && c.toIndex === toIdx) || 
+                    (c.fromIndex === toIdx && c.toIndex === fromIdx)
+                );
+
+                if (!isOverlapping) {
+                    const randomLegend = legends[Math.floor(Math.random() * legends.length)];
+
+                    connections.push({
+                        fromIndex: fromIdx,
+                        toIndex: toIdx,
+                        legendId: randomLegend.id
+                    });
+                    addedCount++;
+                }
+            }
+            
+            draw();
+        });
+
         // 6. Save Image (PNG)
         saveBtn.addEventListener('click', () => {
             selectedNodeIndex = -1;
@@ -781,6 +829,7 @@
             link.href = canvas.toDataURL();
             link.click();
         });
+
 
         init();
 
