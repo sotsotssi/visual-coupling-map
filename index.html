@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>관상 CP표 생성기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        canvas {
+            background-color: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            cursor: pointer;
+            object-fit: contain;
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        .controls {
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555; 
+        }
+    </style>
+</head>
+<body class="flex flex-col lg:flex-row h-screen p-4 gap-4 overflow-hidden">
+
+    <!-- 캔버스 영역 -->
+    <div class="flex-1 flex justify-center items-center bg-gray-200 rounded-lg relative overflow-hidden p-4 h-full">
+        <canvas id="mainCanvas" width="800" height="800" class="rounded-lg shadow-lg"></canvas>
+        
+        <div class="absolute bottom-4 left-4 bg-white/90 p-3 rounded-lg text-sm text-gray-700 shadow-md backdrop-blur-sm border border-gray-200 z-10 max-w-xs">
+            <h4 class="font-bold mb-1 text-indigo-600">💡 사용법</h4>
+            <ul class="list-disc list-inside space-y-0.5 text-xs">
+                <li>이미지를 업로드하면 자동 배치됩니다.</li>
+                <li>우측에서 선 스타일을 선택하세요.</li>
+                <li>캔버스에서 두 인물을 차례로 클릭해 연결하세요.</li>
+                <li>제목을 더블 클릭하여 수정할 수 있습니다.</li>
+                <li>원본 출처: <a href="https://x.com/_dazzl1ng/status/1758520524601438382" target="_blank">X @_dazzl1ng 님</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- 컨트롤 패널 -->
+    <div class="w-full lg:w-96 bg-white p-6 rounded-lg shadow-lg flex flex-col gap-6 controls z-20">
+        <h1 class="text-2xl font-bold text-gray-800 border-b pb-2">옵션 설정</h1>
+
+        <!-- 1. 이미지 업로드 -->
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">1. 이미지 업로드 (다중 선택 가능)</label>
+            <input type="file" id="imageInput" multiple accept="image/*" class="block w-full text-sm text-gray-500
+              file:mr-4 file:py-2 file:px-4
+              file:rounded-full file:border-0
+              file:text-sm file:font-semibold
+              file:bg-indigo-50 file:text-indigo-700
+              hover:file:bg-indigo-100" />
+        </div>
+
+        <!-- 2. 인물 이름 수정 -->
+        <div id="nameInputsContainer" class="hidden">
+            <div class="flex justify-between items-end mb-2">
+                <h3 class="text-sm font-medium text-gray-700">인물 관리</h3>
+                <label class="inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="showNamesCheck" class="sr-only peer" checked>
+                    <div class="relative w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                    <span class="ms-2 text-xs font-medium text-gray-600">이름 표시</span>
+                </label>
+            </div>
+            <div id="nameInputsList" class="flex flex-col gap-2 max-h-48 overflow-y-auto p-1 border-t border-b py-2">
+                <!-- 자바스크립트로 동적 생성 -->
+            </div>
+        </div>
+
+        <!-- 3. 선 스타일 설정 -->
+        <div>
+            <div class="flex justify-between items-center mb-2">
+                <label class="block text-sm font-medium text-gray-700">2. 선 스타일 (범례) 추가</label>
+            </div>
+            
+            <div class="bg-gray-50 p-3 rounded-md space-y-3 mb-3 border">
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="text" id="legendLabel" placeholder="의미 (예: 혐관)" class="border rounded px-2 py-1 text-sm w-full">
+                    <input type="color" id="legendColor" value="#ff0000" class="h-8 w-full cursor-pointer">
+                </div>
+                <div class="flex gap-2 text-sm">
+                    <select id="legendStyle" class="border rounded px-2 py-1 flex-1">
+                        <option value="solid">직선 (Solid)</option>
+                        <option value="dash">점선 (Dash)</option>
+                        <option value="arrow">화살표 (Arrow)</option>
+                    </select>
+                    <button id="addLegendBtn" class="bg-indigo-600 text-white px-3 py-1 rounded hover:bg-indigo-700 transition">추가</button>
+                </div>
+            </div>
+
+            <div class="text-xs text-gray-500 mb-1">현재 선택된 펜으로 클릭 시 연결됩니다:</div>
+            <ul id="legendList" class="space-y-2">
+                <!-- 범례 아이템들이 여기에 추가됨 -->
+            </ul>
+        </div>
+
+        <!-- 4. 액션 버튼 -->
+        <div class="mt-auto space-y-3 pt-4 border-t">
+            <button id="clearConnectionsBtn" class="w-full bg-orange-100 text-orange-700 py-2 rounded hover:bg-orange-200 transition font-medium">
+                모든 연결 선 지우기
+            </button>
+            <button id="saveBtn" class="w-full bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 transition font-bold shadow-md flex justify-center items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" />
+                </svg>
+                이미지로 저장
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * App Logic
+         */
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // State
+        let title = "관상 CP표";
+        let images = [];
+        let connections = [];
+        let legends = [
+            { id: 1, label: "사랑", color: "#ff6b6b", style: "solid" },
+            { id: 2, label: "혐오", color: "#4d4d4d", style: "dash" },
+            { id: 3, label: "왼→른", color: "#ff00ae", style: "arrow" }
+        ];
+        let activeLegendId = 1;
+        let selectedNodeIndex = -1;
+        let showNames = true;
+        let currentCanvasSize = 800;
+        let currentLayoutRadius = 280;
+
+        // Configuration
+        const BASE_CANVAS_SIZE = 800;
+        const BASE_LAYOUT_RADIUS = 280;
+        const IMG_RADIUS = 60;
+        const PADDING = 100;
+
+        // Elements
+        const imageInput = document.getElementById('imageInput');
+        const legendList = document.getElementById('legendList');
+        const addLegendBtn = document.getElementById('addLegendBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const nameInputsContainer = document.getElementById('nameInputsContainer');
+        const nameInputsList = document.getElementById('nameInputsList');
+        const clearConnectionsBtn = document.getElementById('clearConnectionsBtn');
+        const showNamesCheck = document.getElementById('showNamesCheck');
+
+        // --- Initialization ---
+        function init() {
+            renderLegendUI();
+            draw();
+        }
+
+        // --- Core Drawing Logic ---
+        function draw() {
+            // 1. Clear Canvas
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, currentCanvasSize, currentCanvasSize);
+
+            // 2. Draw Title
+            ctx.fillStyle = "#000000";
+            ctx.font = "bold 32px 'Noto Sans KR'";
+            ctx.textAlign = "left";
+            ctx.textBaseline = "top";
+            ctx.fillText(title, 30, 30);
+
+            // 3. Draw Legend (Bottom Left)
+            drawLegendOnCanvas();
+
+            // 4. Draw Connections (Lines)
+            connections.forEach(conn => {
+                const fromNode = images[conn.fromIndex];
+                const toNode = images[conn.toIndex];
+                const legend = legends.find(l => l.id === conn.legendId);
+                
+                if (fromNode && toNode && legend) {
+                    drawConnection(fromNode, toNode, legend);
+                }
+            });
+
+            // 5. Draw Selected Node Highlight
+            if (selectedNodeIndex !== -1 && images[selectedNodeIndex]) {
+                const node = images[selectedNodeIndex];
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, IMG_RADIUS + 5, 0, Math.PI * 2);
+                ctx.strokeStyle = "#4f46e5";
+                ctx.lineWidth = 4;
+                ctx.stroke();
+            }
+
+            // 6. Draw Faces (Nodes)
+            images.forEach((node, index) => {
+                ctx.save();
+                
+                // Draw Image Circle
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, IMG_RADIUS, 0, Math.PI * 2);
+                ctx.closePath();
+                ctx.clip();
+
+                // Draw Cropped Image
+                const size = Math.min(node.imgElement.width, node.imgElement.height);
+                const sx = (node.imgElement.width - size) / 2;
+                const sy = (node.imgElement.height - size) / 2;
+                
+                ctx.drawImage(node.imgElement, sx, sy, size, size, node.x - IMG_RADIUS, node.y - IMG_RADIUS, IMG_RADIUS * 2, IMG_RADIUS * 2);
+                ctx.restore();
+
+                // Draw Border
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, IMG_RADIUS, 0, Math.PI * 2);
+                ctx.strokeStyle = "#e5e7eb";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+
+                // if (node.anchorX !== undefined) {
+                //     ctx.beginPath();
+                //     ctx.arc(node.anchorX, node.anchorY, 4, 0, Math.PI * 2);
+                //     ctx.fillStyle = "#333";
+                //     ctx.fill();
+                //     ctx.strokeStyle = "#fff";
+                //     ctx.lineWidth = 1;
+                //     ctx.stroke();
+                // }
+
+                // Draw Name
+                if (showNames && node.name) {
+                    ctx.fillStyle = "#333";
+                    ctx.font = "bold 16px 'Noto Sans KR'";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    
+                    // 이름 배경
+                    const textWidth = ctx.measureText(node.name).width;
+                    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+                    ctx.fillRect(node.x - textWidth/2 - 6, node.y + IMG_RADIUS + 10, textWidth + 12, 24);
+                    
+                    ctx.fillStyle = "#000";
+                    ctx.fillText(node.name, node.x, node.y + IMG_RADIUS + 22);
+                }
+            });
+        }
+
+        function drawLegendOnCanvas() {
+            const startX = 30;
+            let startY = 100; 
+
+            ctx.font = "bold 16px 'Noto Sans KR'";
+            ctx.fillStyle = "#333";
+            ctx.textAlign = "left";
+            ctx.fillText("범례", startX, startY);
+            startY += 30;
+
+            legends.forEach(legend => {
+                const lineY = startY;
+                
+                // Draw Line Preview
+                ctx.beginPath();
+                ctx.strokeStyle = legend.color;
+                ctx.lineWidth = 3;
+                
+                if (legend.style === 'dash') {
+                    ctx.setLineDash([5, 5]);
+                } else {
+                    ctx.setLineDash([]);
+                }
+
+                ctx.moveTo(startX, lineY);
+                ctx.lineTo(startX + 40, lineY);
+                ctx.stroke();
+
+                // Arrow head for legend
+                if (legend.style === 'arrow') {
+                     drawArrowHead(startX + 40, lineY, 0, legend.color);
+                }
+
+                // Reset Dash
+                ctx.setLineDash([]);
+
+                // Draw Label
+                ctx.fillStyle = "#555";
+                ctx.font = "14px 'Noto Sans KR'";
+                ctx.textBaseline = "middle";
+                ctx.fillText(legend.label, startX + 50, lineY);
+
+                startY += 30;
+            });
+        }
+
+        function drawConnection(nodeA, nodeB, legend) {
+            const startX = nodeA.anchorX !== undefined ? nodeA.anchorX : nodeA.x;
+            const startY = nodeA.anchorY !== undefined ? nodeA.anchorY : nodeA.y;
+            const endX = nodeB.anchorX !== undefined ? nodeB.anchorX : nodeB.x;
+            const endY = nodeB.anchorY !== undefined ? nodeB.anchorY : nodeB.y;
+
+            // Angle for arrow head
+            const dx = endX - startX;
+            const dy = endY - startY;
+            const angle = Math.atan2(dy, dx);
+
+            ctx.beginPath();
+            ctx.strokeStyle = legend.color;
+            ctx.lineWidth = 3;
+
+            if (legend.style === 'dash') {
+                ctx.setLineDash([10, 10]);
+            } else {
+                ctx.setLineDash([]);
+            }
+
+            ctx.moveTo(startX, startY);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            if (legend.style === 'arrow') {
+                drawArrowHead(endX, endY, angle, legend.color);
+            }
+        }
+
+        function drawArrowHead(x, y, angle, color) {
+            const headLength = 15; 
+            ctx.beginPath();
+            ctx.fillStyle = color;
+            ctx.moveTo(x, y);
+            ctx.lineTo(x - headLength * Math.cos(angle - Math.PI / 6), y - headLength * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(x - headLength * Math.cos(angle + Math.PI / 6), y - headLength * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // --- Layout Logic ---
+        function calculateLayout() {
+            const n = images.length;
+            
+            if (n >= 13) {
+                const extraSpace = (n - 12) * 50; 
+                currentCanvasSize = BASE_CANVAS_SIZE + extraSpace;
+                currentLayoutRadius = BASE_LAYOUT_RADIUS + (extraSpace / 2.5);
+            } else {
+                currentCanvasSize = BASE_CANVAS_SIZE;
+                currentLayoutRadius = BASE_LAYOUT_RADIUS;
+            }
+
+            // Update Canvas Dimensions
+            if (canvas.width !== currentCanvasSize) {
+                canvas.width = currentCanvasSize;
+                canvas.height = currentCanvasSize;
+            }
+
+            const cx = currentCanvasSize / 2;
+            const cy = currentCanvasSize / 2;
+
+            if (n === 0) return;
+
+            if (n === 1) {
+                images[0].x = cx;
+                images[0].y = cy;
+                images[0].anchorX = cx; 
+                images[0].anchorY = cy; 
+            } else if (n === 2) {
+                images[0].x = cx - currentLayoutRadius/1.5;
+                images[0].y = cy;
+                images[0].anchorX = images[0].x + IMG_RADIUS;
+                images[0].anchorY = images[0].y;
+
+                images[1].x = cx + currentLayoutRadius/1.5;
+                images[1].y = cy;
+                images[1].anchorX = images[1].x - IMG_RADIUS;
+                images[1].anchorY = images[1].y;
+            } else {
+                const angleStep = (2 * Math.PI) / n;
+                for (let i = 0; i < n; i++) {
+                    const theta = i * angleStep - Math.PI / 2;
+                    images[i].x = cx + currentLayoutRadius * Math.cos(theta);
+                    images[i].y = cy + currentLayoutRadius * Math.sin(theta);
+
+                    images[i].anchorX = cx + (currentLayoutRadius - IMG_RADIUS) * Math.cos(theta);
+                    images[i].anchorY = cy + (currentLayoutRadius - IMG_RADIUS) * Math.sin(theta);
+                }
+            }
+        }
+
+        // --- Interaction Handlers ---
+
+        // 1. Image Upload
+        imageInput.addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            if (files.length === 0) return;
+
+            // Load all images
+            const loadPromises = files.map(file => {
+                return new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onload = (evt) => {
+                        const img = new Image();
+                        img.onload = () => resolve({ img, file });
+                        img.src = evt.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                });
+            });
+
+            const loaded = await Promise.all(loadPromises);
+            
+            // Add to state
+            loaded.forEach(item => {
+                images.push({
+                    imgElement: item.img,
+                    name: item.file.name.split('.')[0], // Default name from filename
+                    x: 0,
+                    y: 0
+                });
+            });
+
+            // Recalculate layout & Redraw
+            calculateLayout();
+            renderNameInputs();
+            draw();
+            
+            // Reset input
+            imageInput.value = '';
+        });
+
+        // 2. Name Inputs & Delete
+        function renderNameInputs() {
+            nameInputsList.innerHTML = '';
+            if (images.length > 0) {
+                nameInputsContainer.classList.remove('hidden');
+                images.forEach((node, idx) => {
+                    const row = document.createElement('div');
+                    row.className = "flex items-center gap-2 mb-1";
+                    
+                    const label = document.createElement('span');
+                    label.className = "text-xs w-6 text-gray-500 font-bold shrink-0";
+                    label.textContent = `#${idx+1}`;
+
+                    const input = document.createElement('input');
+                    input.type = "text";
+                    input.value = node.name;
+                    input.className = "border rounded px-2 py-1 text-xs flex-1 min-w-0";
+                    input.addEventListener('input', (e) => {
+                        node.name = e.target.value;
+                        draw();
+                    });
+
+                    const delBtn = document.createElement('button');
+                    delBtn.innerHTML = "&times;";
+                    delBtn.className = "text-gray-400 hover:text-red-600 font-bold px-2 py-0.5 rounded hover:bg-red-50 transition";
+                    delBtn.title = "삭제";
+                    delBtn.onclick = () => deleteImage(idx);
+
+                    row.appendChild(label);
+                    row.appendChild(input);
+                    row.appendChild(delBtn);
+                    nameInputsList.appendChild(row);
+                });
+            } else {
+                nameInputsContainer.classList.add('hidden');
+            }
+        }
+
+        // Delete Image Logic
+        function deleteImage(indexToDelete) {
+            // 1. Remove image
+            images.splice(indexToDelete, 1);
+
+            // 2. Remove related connections
+            connections = connections.filter(c => c.fromIndex !== indexToDelete && c.toIndex !== indexToDelete);
+
+            // 3. Shift connection indices (for nodes that shifted down in the array)
+            connections.forEach(c => {
+                if (c.fromIndex > indexToDelete) c.fromIndex--;
+                if (c.toIndex > indexToDelete) c.toIndex--;
+            });
+
+            // 4. Reset selection if needed
+            if (selectedNodeIndex === indexToDelete) {
+                selectedNodeIndex = -1;
+            } else if (selectedNodeIndex > indexToDelete) {
+                selectedNodeIndex--;
+            }
+
+            // 5. Update UI
+            calculateLayout();
+            renderNameInputs();
+            draw();
+        }
+
+        // Checkbox Toggle
+        showNamesCheck.addEventListener('change', (e) => {
+            showNames = e.target.checked;
+            draw();
+        });
+
+        // 3. Legend Management
+        function renderLegendUI() {
+            legendList.innerHTML = '';
+            legends.forEach(legend => {
+                const li = document.createElement('li');
+                li.className = `p-3 rounded border cursor-pointer flex justify-between items-center transition ${activeLegendId === legend.id ? 'bg-indigo-50 border-indigo-500 ring-1 ring-indigo-500' : 'bg-white border-gray-200 hover:bg-gray-50'}`;
+                
+                // Content
+                li.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-0 border-t-2" style="border-color: ${legend.color}; border-style: ${legend.style === 'dash' ? 'dashed' : 'solid'}"></div>
+                        <span class="text-sm font-medium ${activeLegendId === legend.id ? 'text-indigo-700' : 'text-gray-700'}">${legend.label} ${legend.style === 'arrow' ? '⮕' : ''}</span>
+                    </div>
+                `;
+                
+                // Delete button
+                const delBtn = document.createElement('button');
+                delBtn.innerHTML = "&times;";
+                delBtn.className = "text-gray-400 hover:text-red-500 text-lg px-2";
+                delBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    if(legends.length <= 1) {
+                        alert("최소 하나의 범례는 있어야 합니다.");
+                        return;
+                    }
+                    deleteLegend(legend.id);
+                };
+
+                li.onclick = () => {
+                    activeLegendId = legend.id;
+                    renderLegendUI();
+                };
+
+                li.appendChild(delBtn);
+                legendList.appendChild(li);
+            });
+        }
+
+        addLegendBtn.addEventListener('click', () => {
+            const label = document.getElementById('legendLabel').value;
+            const color = document.getElementById('legendColor').value;
+            const style = document.getElementById('legendStyle').value;
+
+            if (!label) {
+                alert("범례 이름을 입력해주세요.");
+                return;
+            }
+
+            const newId = Date.now();
+            legends.push({ id: newId, label, color, style });
+            activeLegendId = newId;
+            
+            // Clear inputs
+            document.getElementById('legendLabel').value = '';
+            
+            renderLegendUI();
+            draw();
+        });
+
+        function deleteLegend(id) {
+            legends = legends.filter(l => l.id !== id);
+            // Remove connections using this legend
+            connections = connections.filter(c => c.legendId !== id);
+            
+            if (activeLegendId === id && legends.length > 0) {
+                activeLegendId = legends[0].id;
+            }
+            renderLegendUI();
+            draw();
+        }
+
+        // 4. Canvas Interaction (Connections & Title)
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+
+            const clickX = (e.clientX - rect.left) * scaleX;
+            const clickY = (e.clientY - rect.top) * scaleY;
+
+            if (clickX < 300 && clickY < 80) {
+                 return;
+            }
+
+            // Check Node Click
+            const clickedNodeIndex = images.findIndex(node => {
+                const dist = Math.sqrt((node.x - clickX)**2 + (node.y - clickY)**2);
+                return dist <= IMG_RADIUS;
+            });
+
+            if (clickedNodeIndex !== -1) {
+                if (selectedNodeIndex === -1) {
+                    selectedNodeIndex = clickedNodeIndex;
+                } else if (selectedNodeIndex === clickedNodeIndex) {
+                    selectedNodeIndex = -1;
+                } else {
+                    const existingIdx = connections.findIndex(c => 
+                        (c.fromIndex === selectedNodeIndex && c.toIndex === clickedNodeIndex) ||
+                        (c.fromIndex === clickedNodeIndex && c.toIndex === selectedNodeIndex)
+                    );
+
+                    if (existingIdx !== -1) {
+                        connections.splice(existingIdx, 1);
+                    } else {
+                        connections.push({
+                            fromIndex: selectedNodeIndex,
+                            toIndex: clickedNodeIndex,
+                            legendId: activeLegendId
+                        });
+                    }
+                    selectedNodeIndex = -1;
+                }
+                draw();
+            } else {
+                selectedNodeIndex = -1;
+                draw();
+            }
+        });
+
+        // Double Click for Title
+        canvas.addEventListener('dblclick', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const clickX = (e.clientX - rect.left) * scaleX;
+            const clickY = (e.clientY - rect.top) * scaleY;
+
+            if (clickX < 400 && clickY < 100) {
+                const newTitle = prompt("제목을 입력하세요:", title);
+                if (newTitle !== null) {
+                    title = newTitle;
+                    draw();
+                }
+            }
+        });
+
+        // Clear Connections
+        clearConnectionsBtn.addEventListener('click', () => {
+            if(confirm("모든 연결 선을 지우시겠습니까?")) {
+                connections = [];
+                draw();
+            }
+        });
+
+        // 5. Save Image
+        saveBtn.addEventListener('click', () => {
+            selectedNodeIndex = -1;
+            draw();
+
+            const link = document.createElement('a');
+            link.download = `${title}.png`;
+            link.href = canvas.toDataURL();
+            link.click();
+        });
+
+        init();
+
+    </script>
+</body>
+</html>
